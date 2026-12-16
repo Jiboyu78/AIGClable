@@ -74,6 +74,11 @@ def render_video(path: Path, font_path: str | None) -> ExplicitMark:
         raise ValueError("角标未生成")
     x, y, _, _ = mark.bbox
     chip = badge.crop(mark.bbox)
+    # yuv420p overlays are aligned to the chroma grid. Encode and sample
+    # the identical rectangle even when font metrics produce odd offsets.
+    x -= x % 2
+    y -= y % 2
+    box = (x, y, x + chip.width, y + chip.height)
     with TemporaryDirectory(dir=path.parent) as tmp:
         overlay = Path(tmp) / "label.png"
         chip.save(overlay)
@@ -106,12 +111,13 @@ def render_video(path: Path, font_path: str | None) -> ExplicitMark:
             ]
         )
         for second in (0, 2):
-            decoded = _frame(out, second).crop(mark.bbox)
+            decoded = _frame(out, second).crop(box)
             if max(ImageStat.Stat(ImageChops.difference(decoded, chip)).mean) > 18:
                 raise ValueError(f"在 {second}s 处未能校验角标")
         out.replace(path)
     return replace(
         mark,
+        bbox=box,
         kind="video_text",
         duration_s=2.0,
         start_frame=True,

@@ -25,19 +25,24 @@ jobs:
           python-version: "3.11"
 
       - name: 安装 aigclabel
-        run: pip install aigclabel
+        run: |
+          sudo apt-get update && sudo apt-get install -y fonts-noto-cjk
+          pip install "aigclabel[video] @ git+https://github.com/Jiboyu78/AIGClable.git@main"
 
       - name: 打标（保留原始素材，输出到 labeled/）
         env:
           PRODUCER: ${{ secrets.AIGC_PRODUCER_CODE }}
         run: |
+          code=0
           aigclabel stamp assets \
             --producer-code "$PRODUCER" \
-            --explicit badge \
+            --explicit badge,video \
             --for-platform xiaohongshu-3:4 \
             --out labeled \
             --manifest labeled/manifest.json \
-            --platform xiaohongshu
+            --platform xiaohongshu || code=$?
+          if [[ $code != 0 && $code != 2 ]]; then exit "$code"; fi
+          aigclabel verify labeled/manifest.json
 
       - name: 合规门禁（有 blocker 则失败）
         run: |
@@ -58,5 +63,4 @@ jobs:
 # 1. --explicit badge 会重编码图片像素（叠字无法避免），请保留原始素材留档。
 # 2. 本 Action 只能保证「文件带标识」，不能代替平台发布页的「主动声明」。
 #    发布时仍需在 App / 公众号后台人工勾选 AI 声明项。
-# 3. 视频/音频的显式标识需 ffmpeg / TTS，在标准 runner 上默认产出 unverifiable，
-#    因此 --fail-on blocker 不会因它失败，但请在发布前人工确认。
+# 3. 视频角标会重编码视频，请在交付前复核音轨和画面。
