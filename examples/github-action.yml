@@ -1,0 +1,62 @@
+# 在你的仓库里检查 AIGC 素材合规性
+#
+# 用法：把本文件复制到 .github/workflows/aigclabel.yml，
+# 并在仓库 Secrets 中配置 AIGC_PRODUCER_CODE。
+#
+# 建议触发点：发布前（tag push）或素材目录变更时。
+
+name: AIGC 合规检查
+
+on:
+  push:
+    paths:
+      - "assets/**"
+      - "content/**"
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 安装 aigclabel
+        run: pip install aigclabel
+
+      - name: 打标（保留原始素材，输出到 labeled/）
+        env:
+          PRODUCER: ${{ secrets.AIGC_PRODUCER_CODE }}
+        run: |
+          aigclabel stamp assets \
+            --producer-code "$PRODUCER" \
+            --explicit badge \
+            --for-platform xiaohongshu-3:4 \
+            --out labeled \
+            --manifest labeled/manifest.json \
+            --platform xiaohongshu
+
+      - name: 合规门禁（有 blocker 则失败）
+        run: |
+          aigclabel check labeled \
+            --platform xiaohongshu \
+            --fail-on blocker
+
+      - name: 上传产物与清单
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aigc-labeled
+          path: |
+            labeled/
+          retention-days: 7
+
+# 说明（重要）：
+# 1. --explicit badge 会重编码图片像素（叠字无法避免），请保留原始素材留档。
+# 2. 本 Action 只能保证「文件带标识」，不能代替平台发布页的「主动声明」。
+#    发布时仍需在 App / 公众号后台人工勾选 AI 声明项。
+# 3. 视频/音频的显式标识需 ffmpeg / TTS，在标准 runner 上默认产出 unverifiable，
+#    因此 --fail-on blocker 不会因它失败，但请在发布前人工确认。

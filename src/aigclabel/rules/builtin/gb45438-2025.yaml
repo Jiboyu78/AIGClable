@@ -1,0 +1,129 @@
+# GB 45438-2025《网络安全技术 人工智能生成合成内容标识方法》规则包
+# 依据：国家标准全文公开系统公开文本 §5 显式标识、§6 隐式标识、附录 E（规范性）
+# 维护原则：条款有歧义时取**最保守**解释，并在 notes 中记录判断依据。
+standard: GB 45438-2025
+id: gb45438-2025
+version: "0.1.0"
+effective_date: "2025-09-01"
+
+notes: |
+  本规则包只做「字段级合规判定」，不出具法律意见。
+
+  关键取舍（对应方案 §7 R1）：
+  1. ContentProducer 取「名称或编码」：**名称允许中文**。本工具接受 2~64 位字符，
+     包含中日韩文字、字母、数字、下划线、连字符、间隔号、中英文括号。
+     不接受空白字符与明显占位符。不强求 18 位统一社会信用代码——
+     国标原文允许「名称」，强求编码会把绝大多数中文创作者误判为违规。
+  2. ReservedCode1 / ReservedCode2 在国标附录 E 中为预留字段，未要求非空；
+     因此判为 info 而非 blocker。但本工具写入时会自动填 ReservedCode1 作为完整性自校验值。
+  3. 「仅保留一份文件元数据隐式标识」（6.1 c）判为 blocker：多份会导致监管核验冲突。
+  4. 显式标识「文字高度不低于画面最短边 5%」按**墨迹高度**实测，不按字号——
+     因为字体行距会让字号虚高，实测更接近监管肉眼判据。
+
+fields:
+  - key: Label
+    clause: "6.1 a) 1) / 附录 E c)"
+    required: true
+    kind: image,video,audio,text
+    severity: blocker
+    const: "1"
+    enum: ["1", "2", "3"]
+    source: user
+    description: "生成合成标签：1=属于，2=可能为，3=疑似为。创作者自主发布 AI 内容应取 1"
+    container_map:
+      image: "EXIF/XMP:aigc:AIGC"
+      video: "MP4:moov.udta.meta.ilst"
+      audio: "ID3v2:TXXX:AIGC"
+      text: "front-matter:aigc_label"
+
+  - key: ContentProducer
+    clause: "6.1 a) 2) / 附录 E d)"
+    required: true
+    kind: image,video,audio,text
+    severity: blocker
+    # 「名称或编码」：名称可以是中文。\w 在 Python 中已是 Unicode 感知，
+    # 额外允许间隔号与中英文括号，覆盖「某某（北京）工作室」这类真实写法。
+    pattern: "^[\\w·\\-（）()]{2,64}$"
+    max_length: 64
+    source: user
+    description: "生成合成服务提供者的名称或编码。**必须由用户提供，禁止编造**"
+    container_map:
+      image: "EXIF/XMP:aigc:AIGC"
+      video: "MP4:moov.udta.meta.ilst"
+      audio: "ID3v2:TXXX:AIGC"
+      text: "front-matter:aigc_label"
+
+  - key: ProduceID
+    clause: "6.1 a) 3) / 附录 E e)"
+    required: true
+    kind: image,video,audio,text
+    severity: blocker
+    pattern: "^[0-9A-Za-z_-]{8,64}$"
+    source: derived
+    description: "内容制作编号，由内容哈希 + 主体码 + 生成时间确定性派生，用于溯源"
+    container_map:
+      image: "EXIF/XMP:aigc:AIGC"
+      video: "MP4:moov.udta.meta.ilst"
+      audio: "ID3v2:TXXX:AIGC"
+      text: "front-matter:aigc_label"
+
+  - key: ContentPropagator
+    clause: "6.1 a) 4) / 附录 E g)"
+    required: true
+    kind: image,video,audio,text
+    severity: warn
+    pattern: "^[\\w·\\-（）()]{2,64}$"
+    max_length: 64
+    source: derived
+    description: "内容传播服务提供者名称或编码；首次写入时与 ContentProducer 一致（附录 E 注 1）"
+
+  - key: PropagateID
+    clause: "6.1 a) 5) / 附录 E h)"
+    required: true
+    kind: image,video,audio,text
+    severity: warn
+    pattern: "^[0-9A-Za-z_-]{8,64}$"
+    source: derived
+    description: "内容传播编号；首次写入时与 ProduceID 一致（附录 E 注 1）"
+
+  - key: ReservedCode1
+    clause: "附录 E f)"
+    required: false
+    kind: image,video,audio,text
+    severity: info
+    max_length: 256
+    source: derived
+    description: "预留字段 1，可用于内容与标识完整性校验；本工具写入 sha256(ContentProducer|ProduceID)"
+
+  - key: ReservedCode2
+    clause: "附录 E i)"
+    required: false
+    kind: image,video,audio,text
+    severity: info
+    max_length: 256
+    source: derived
+    description: "预留字段 2，供传播平台自主安全防护使用"
+
+explicit_requirements:
+  clause: "5.2 / 5.4"
+  # 「文字高度不应低于画面最短边长度的 5%」（5.2 e / 5.4 f）
+  min_height_ratio: 0.05
+  # 5.2 c / 5.4 d：位于图片/视频画面的边或角
+  allowed_regions: ["edge_corner", "edge"]
+  positions: ["bottom-right", "bottom-left", "top-right", "top-left"]
+  # 5.2 d / 5.4 e：字型清晰可辨 → 以 WCAG AA 4.5:1 作为可测代理指标
+  contrast_min: 4.5
+  # 距边缘安全距离，保证平台居中裁切后仍可见（工程加固，非国标原文）
+  safe_margin_ratio: 0.05
+  # 5.4 c / 5.4 g：视频位于起始画面，持续不少于 2s
+  require_start_frame: true
+  min_duration_s: 2.0
+  # 5.2 b / 5.4 b：必须同时含「人工智能/AI」与「生成/合成」双要素
+  text_any_groups:
+    - ["人工智能", "AI", "Ai", "ai"]
+    - ["生成", "合成"]
+
+platforms_note: "平台规则见 platforms/*.yaml，通过 --platform 叠加"
+sources:
+  - "GB 45438-2025 国家标准全文（§5 显式标识、§6 隐式标识、附录 E）"
+  - "《人工智能生成合成内容标识办法》(2025-03-14 发布, 2025-09-01 施行)"

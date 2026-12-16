@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 安装
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Lint
+        run: ruff check src tests
+
+      - name: 类型检查
+        run: mypy src/aigclabel
+
+      - name: 单元测试
+        run: pytest tests/ -q --cov=aigclabel --cov-report=term-missing
+
+      - name: 离线自检（无网络环境下 stamp + check 必须可用）
+        run: |
+          mkdir -p ci-assets
+          python -c "
+          from PIL import Image
+          Image.new('RGB', (1080, 1350), (240, 238, 234)).save('ci-assets/a.jpg')
+          Image.new('RGB', (800, 800), (200, 200, 200)).save('ci-assets/b.png')
+          "
+          aigclabel stamp ci-assets --producer-code CItest --explicit badge \
+            --out ci-out --manifest ci-out/manifest.json
+          aigclabel check ci-out/a.jpg --fail-on blocker
+          aigclabel inspect ci-out/a.jpg
+
+      - name: 规则包校验
+        run: |
+          aigclabel rules validate gb45438-2025
+          aigclabel rules show gb45438-2025 > /dev/null
+
+      - name: 红线检查（不得出现去标识能力）
+        run: |
+          ! grep -rniE "def (strip|remove)_label|class Stripper" src/aigclabel/
+          echo "OK: 未发现移除标识的实现"

@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+
+# 测试与检查缓存
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# 工具产物
+*.aigclabel.tmp
+*.aigclabel.json
+
+# 兼容性矩阵是项目资产，必须提交；但测试期的临时输出不提交
+/scratch/
+/tmp/
+.DS_Store
+
+.box-agent*/
+.env*
+.halluguard.artifact.json

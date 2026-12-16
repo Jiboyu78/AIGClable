@@ -1,0 +1,29 @@
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   Copyright 2026 AIGCLabel contributors
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+
+   ----------------------------------------------------------------------
+
+   附加说明（Non-normative notice）
+
+   1. 本软件用于在人工智能生成合成内容中写入合规标识，并核验标识完整性。
+   2. 本软件**不提供**任何删除、篡改、伪造或隐匿标识的功能，亦不为此类
+      行为提供工具或服务。依据《人工智能生成合成内容标识办法》第十条，
+      任何组织和个人不得恶意删除、篡改、伪造、隐匿生成合成内容标识。
+   3. 本软件只输出字段级技术判定，不构成法律意见。
+   4. GB 45438-2025 标准正文版权归国家标准化管理委员会所有，本仓库仅
+      引用条款编号与技术要求，不复制标准正文。

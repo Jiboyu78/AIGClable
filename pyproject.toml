@@ -1,0 +1,57 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aigclabel"
+version = "0.3.0"
+description = "AIGC 内容标识合规工具链：隐式标识写入、显式标识渲染、合规自检（GB 45438-2025 / 《人工智能生成合成内容标识办法》）"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+authors = [{ name = "AIGCLabel contributors" }]
+keywords = ["aigc", "compliance", "gb45438", "watermark", "metadata", "xiaohongshu", "wechat"]
+classifiers = [
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "License :: OSI Approved :: Apache Software License",
+  "Topic :: Multimedia :: Graphics",
+  "Topic :: Security",
+]
+# 默认运行路径离线可用：只依赖 Pillow 与 PyYAML。
+# 不依赖 ffmpeg / exiftool / mutagen / typer，降低安装门槛。
+dependencies = [
+  "Pillow>=10.0",
+  "PyYAML>=6.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "pytest-cov>=5", "types-PyYAML", "mypy>=1.10", "ruff>=0.5"]
+
+[project.scripts]
+aigclabel = "aigclabel.cli:main"
+aigclabel-mcp = "aigclabel.mcp_server:main"
+
+[project.urls]
+Homepage = "https://github.com/Jiboyu78/AIGClable"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+aigclabel = ["rules/builtin/*.yaml", "rules/builtin/platforms/*.yaml"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
