@@ -25,7 +25,7 @@ aigclabel verify delivery/manifest.json --format json
 
 | 你要解决的问题 | 对应命令 |
 |---|---|
-| 图片/视频要发布到小红书、公众号，需要带 AI 标识 | `aigclabel stamp --explicit badge` |
+| 图片要发布到小红书、公众号，需要带 AI 标识 | `aigclabel stamp --explicit badge` |
 | 不知道元数据字段该写什么、写在哪个容器 | `aigclabel stamp`（自动按国标附录 E 写） |
 | 想知道手上的素材到底合不合规 | `aigclabel check` |
 | 想看某个文件里到底嵌了什么 | `aigclabel inspect` |
@@ -56,6 +56,16 @@ pip install -e .            # 本仓库内安装（依赖仅 Pillow + PyYAML）
 ```
 
 Linux 图片显式渲染需中文字体。Ubuntu 可运行 `sudo apt install fonts-noto-cjk`，也可用 --font 指定中文字体文件。缺少字体时不会绘制乱码角标。
+
+### 可选的视频角标
+
+```bash
+pip install -e ".[video]"
+aigclabel stamp clip.mp4 --explicit video --producer-code Studio --out delivery --manifest delivery/manifest.json
+aigclabel verify delivery/manifest.json
+```
+
+此模式将第一个视频流重新编码为 H.264，全程叠加角标，复制音频流。适用于普通单视频轨 MP4/MOV。要求宽高为偶数、短边至少 160 像素，且在第 2 秒仍有可解码帧。输出前抽检首帧和第 2 秒。字幕、其他视频轨、HDR 和相机专用元数据不保证保留，请保管原件。只写隐式标识时不用安装视频扩展，也不重编码。视频不使用图片的裁切预设。
 
 ### 1. 给图片打标（含显式标识），适配小红书 3:4
 
@@ -151,7 +161,7 @@ GB 45438-2025 §5.2 / §5.4 把「用户可明显感知」写成了硬指标：
 | 位置 | 位于画面的**边或角** | 记录 region，非边角判 blocker |
 | 字号 | 文字高度 ≥ 画面最短边的 **5%** | 渲染后**实测墨迹高度**，不按字号 |
 | 清晰 | 字型清晰可辨 | 以 WCAG AA 4.5:1 作为可测代理 |
-| 视频 | 起始画面 + 持续 ≥ 2 秒 | 当前标 `unverifiable`，不假装通过 |
+| 视频 | 起始画面 + 持续 ≥ 2 秒 | 可选 H.264 重编码，首帧及第 2 秒抽检 |
 
 > 示例换算：1080×1920 竖屏，最短边 1080，5% = **54 像素**文字高度。
 
@@ -206,7 +216,7 @@ claude mcp add aigclabel aigclabel-mcp
 | 事项 | 工具 | 你需要人工做 |
 |---|---|---|
 | 隐式标识写入 | ✅ 自动 | — |
-| 显式标识渲染 | ✅ 图片自动；视频/音频需 ffmpeg/TTS | 剪辑软件中叠加首帧文字 |
+| 显式标识渲染 | ✅ 图片、文本、PCM WAV；视频另装 ffmpeg | 剪辑软件中叠加首帧文字 |
 | 主动声明 | ❌ 平台账号动作 | **发布页勾选「笔记含 AI 合成内容」** |
 | 标识存活验证 | ✅ `probe` 比对 | 从平台下载回传文件 |
 
@@ -228,7 +238,7 @@ claude mcp add aigclabel aigclabel-mcp
 | 媒体 | 格式 | 隐式标识 | 显式标识 | 备注 |
 |---|---|---|---|---|
 | 图片 | JPEG / PNG / WebP | ✅ | ✅（badge / textbar） | 自动避让主体、抗裁切 |
-| 视频 | MP4 / MOV | ✅ | ⚪ 需外部叠字 | 含 faststart 偏移修正 |
+| 视频 | MP4 / MOV | ✅ | ✅ --explicit video | 含 faststart 偏移修正 |
 | 音频 | WAV | ✅ | ✅（节奏提示「短长 短短」） | GB 45438-2025 §5.3 b) |
 | 音频 | MP3 / M4A | ✅ | ⚪ 需转 WAV 或 TTS | 提示明确降级 |
 | 文本 | Markdown / HTML / TXT | ✅ | ✅（起始声明行） | GB 45438-2025 §5.1 |

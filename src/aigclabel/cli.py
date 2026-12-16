@@ -119,6 +119,10 @@ def cmd_stamp(args: argparse.Namespace) -> int:
         fit_mode=args.fit_mode,
     )
 
+    if set(opts.explicit)-{"badge","textbar","video","audio_cue","text_note"}:
+        raise InputError("无法识别的显式标识类型")
+    if "video" in opts.explicit and opts.in_place:
+        raise InputError("视频角标涉及重编码，请用 --out 保留原件")
     if opts.in_place and opts.out_dir:
         raise InputError("--out 与 --in-place 不能同时使用")
     if args.manifest:
@@ -145,7 +149,10 @@ def cmd_stamp(args: argparse.Namespace) -> int:
         path = manifest_mod.write_manifest(Path(args.manifest).expanduser(), data)
         print(f"\nmanifest 已写入：{path}", file=sys.stderr)
 
-    return _exit_for([f.severity for r in results for f in r.findings])
+    code = _exit_for([f.severity for r in results for f in r.findings])
+    if code == EXIT_OK and any(r.output_path is None or (opts.explicit and not r.explicit.rendered) for r in results):
+        return EXIT_WARN
+    return code
 
 
 # ---------------------------------------------------------------- check
@@ -544,7 +551,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("paths", nargs="+", help="文件、目录或通配符")
     p.add_argument("--producer-code", required=True, help="生成合成服务提供者名称或编码（不编造）")
     p.add_argument("--label", default="1", choices=["1", "2", "3"], help="1=属于 2=可能为 3=疑似为")
-    p.add_argument("--explicit", default="", help="显式标识形式，逗号分隔：badge,textbar")
+    p.add_argument("--explicit", default="", help="显式标识形式，逗号分隔：badge,textbar,video（视频会重编码）")
     p.add_argument("--style", default="badge", choices=["badge", "textbar"], help="显式标识样式")
     p.add_argument("--font", default=None, help="中文字体路径（缺省会探测系统字体）")
     p.add_argument("--no-redundant-corner", action="store_true", help="关闭对角冗余角标（降低抗裁切存活率）")

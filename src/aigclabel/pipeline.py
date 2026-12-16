@@ -108,7 +108,7 @@ def _explicit_note(kind: MediaKind, container: str) -> ComplianceFinding | None:
             severity=Severity.UNVERIFIABLE,
             clause="5.4",
             field="ExplicitMark",
-            message="视频显式标识未自动渲染：当前仅支持视频元数据写入，画面叠字需另用 ffmpeg 等工具",
+            message="视频显式标识未自动渲染：请使用 --explicit video 并安装 ffmpeg",
             expected="起始画面边角出现含「人工智能」+「生成」的文字，持续 ≥2s",
             actual="未处理",
             fix_hint="请按 docs/platform-notes.md 的人工步骤在剪辑软件中叠加首帧文字",
@@ -220,6 +220,14 @@ def _stamp_copy(asset: Asset, pack: Pack, opts: StampOptions, *, evaluate: bool)
                     fix_hint="检查该图片是否为有效位图；隐式标识仍会继续写入",
                 )
             )
+    elif "video" in opts.explicit and asset.kind is MediaKind.VIDEO:
+        import subprocess
+
+        from .explicit.video import render_video
+        try:
+            explicit=render_video(target,opts.font_path)
+        except (ValueError,RuntimeError,OSError,subprocess.SubprocessError) as exc:
+            raise PipelineError(f"视频角标渲染失败，未发布成品：{exc}") from exc
     elif opts.explicit and asset.kind is MediaKind.AUDIO and asset.container == "wav":
         # WAV：GB 45438-2025 §5.3 b) 节奏标识（「短长 短短」= AI 摩斯码）
         try:
@@ -332,8 +340,7 @@ def _stamp_copy(asset: Asset, pack: Pack, opts: StampOptions, *, evaluate: bool)
         values = {f.key: f.value for f in fields}
         findings.extend(engine.evaluate_fields(values, pack, asset.kind))
         # 图片/音频/文本的显式标识工具可以自动完成并实测；
-        # 视频在本机无 ffmpeg 时只能产出 unverifiable，因此不把它当「已要求」。
-        explicit_required = bool(opts.explicit) and asset.kind is not MediaKind.VIDEO
+        explicit_required = bool(opts.explicit) and (asset.kind is not MediaKind.VIDEO or "video" in opts.explicit)
         findings.extend(
             engine.evaluate_explicit(explicit, pack.explicit, asset.kind, required=explicit_required)
         )

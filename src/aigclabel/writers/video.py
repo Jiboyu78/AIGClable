@@ -57,12 +57,35 @@ def _build_aigc_box(payload_json: str) -> bytes:
     return _box(AIGC_BOX, struct.pack(">I", len(raw)) + raw)
 
 
-def _build_udta(payload_json: str, keep_inner: bytes = b"") -> bytes:
-    """构造 moov.udta：保留其它子 box，替换 meta。"""
+def _freeform(payload_json:str)->bytes:
     raw = payload_json.encode("utf-8")
     data_box = _box(b"data", struct.pack(">I", 1) + b"\x00\x00\x00\x00" + raw)
-    freeform = _box(b"----", _box(b"mean", b"aigclabel") + _box(b"name", b"AIGC") + data_box)
-    ilst = _box(b"ilst", freeform)
+    return _box(b"----", _box(b"mean", b"\0\0\0\0aigclabel") + _box(b"name", b"\0\0\0\0AIGC") + data_box)
+
+
+def _ours(data:bytes, start:int, end:int)->bool:
+    tags={tag:data[a+h:b].lstrip(b"\0") for tag,a,b,h in _iter_boxes(data,start,end) if tag in (b"mean",b"name")}
+    return tags.get(b"mean")==b"aigclabel" and tags.get(b"name")==b"AIGC"
+
+
+def _update_meta(data:bytes, start:int, end:int, payload:str)->bytes:
+    """Retain the handler and unrelated metadata verbatim."""
+    chunks=[data[start:start+4]]
+    updated=False
+    for kind,a,b,h in _iter_boxes(data,start+4,end):
+        if kind!=b"ilst" or updated:
+            chunks.append(data[a:b])
+            continue
+        kept=[data[i:j] for tag,i,j,size in _iter_boxes(data,a+h,b) if tag!=b"----" or not _ours(data,i+size,j)]
+        chunks.append(_box(b"ilst",b"".join(kept)+_freeform(payload)))
+        updated=True
+    if not updated:
+        chunks.append(_box(b"ilst",_freeform(payload)))
+    return _box(b"meta",b"".join(chunks))
+
+
+def _build_udta(payload_json: str, keep_inner: bytes = b"") -> bytes:
+    ilst = _box(b"ilst", _freeform(payload_json))
     hdlr_payload = (
         b"\x00\x00\x00\x00"  # version + flags
         + b"\x00\x00\x00\x00"  # predefined
@@ -96,7 +119,7 @@ def _read_udta_payload(data: bytes) -> str:
     if ilst is None:
         return ""
     for btype, bs, be, bh in _iter_boxes(data, ilst[1] + ilst[3], ilst[2]):
-        if btype != b"----":
+        if btype != b"----" or not _ours(data,bs+bh,be):
             continue
         for sb, ss, se, sh in _iter_boxes(data, bs + bh, be):
             if sb != b"data":
@@ -217,13 +240,15 @@ def _mp4_write(path: Path, payload_json: str) -> None:
     udta = next((b for b in _moov_children(data, moov_start, moov_end, moov_header) if b[0] == b"udta"), None)
 
     if udta is not None:
-        # 保留 udta 内除 meta 外的子 box
         keep = bytearray()
-        for btype, bs, be, _bh in _iter_boxes(data, udta[1] + udta[3], udta[2]):
-            if btype == b"meta":
-                continue
-            keep += data[bs:be]
-        new_udta = _build_udta(payload_json, bytes(keep))
+        updated=False
+        for btype, bs, be, bh in _iter_boxes(data, udta[1] + udta[3], udta[2]):
+            if btype == b"meta" and not updated:
+                keep += _update_meta(data,bs+bh,be,payload_json)
+                updated=True
+            else:
+                keep += data[bs:be]
+        new_udta = _box(b"udta",bytes(keep)) if updated else _build_udta(payload_json, bytes(keep))
         ins_start, ins_end = udta[1], udta[2]
     else:
         new_udta = _build_udta(payload_json)
