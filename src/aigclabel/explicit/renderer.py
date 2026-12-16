@@ -85,7 +85,7 @@ def find_font(explicit: str | None = None) -> tuple[str | None, str]:
     for cand in _FONT_CANDIDATES:
         if Path(cand).is_file():
             return cand, ""
-    return None, "未找到系统中文字体，将使用 Pillow 内置位图字体（字高可能不达 5%）"
+    return None, "未找到中文字体，请安装 fonts-noto-cjk 或用 --font 指定字体"
 
 
 def _load_font(path: str | None, size: int) -> tuple[ImageFont.FreeTypeFont | ImageFont.ImageFont, bool]:
@@ -94,7 +94,7 @@ def _load_font(path: str | None, size: int) -> tuple[ImageFont.FreeTypeFont | Im
             return ImageFont.truetype(path, size), True
         except OSError:
             pass
-    return ImageFont.load_default(), False
+    raise ValueError("无法加载中文字体，请安装 fonts-noto-cjk 或用 --font 指定有效字体")
 
 
 def _ink_bbox(img: Image.Image, box: tuple[int, int, int, int]) -> tuple[int, int, int, int] | None:
@@ -225,7 +225,7 @@ def render_badge(
 
     font_path, font_note = find_font(spec.font_path)
     if font_note:
-        warnings.append(RenderNote(font_note, "warn", "用 --font 指定支持中文的字体路径"))
+        raise ValueError(font_note)
 
     # 目标字号：按 5% 短边起步，用实际墨迹高度反推校正
     target_ink = math.ceil(short_side * spec.min_height_ratio)
@@ -297,7 +297,8 @@ def render_badge(
     )
     img = Image.alpha_composite(img.convert("RGBA"), overlay).convert("RGB")
     draw = ImageDraw.Draw(img)
-    text_origin = (x + pad, y + pad)
+    left, top, _, _ = draw.textbbox((0, 0), text, font=font)
+    text_origin = (x + pad - left, y + pad - top)
     draw.text(text_origin, text, font=font, fill=fg)
 
     ink = _ink_bbox(img, (x, y, x + chip_w, y + chip_h))
@@ -319,7 +320,7 @@ def render_badge(
                 (sx, sy, sx + chip_w, sy + chip_h), radius=max(2, pad // 2), fill=(*chip, 190)
             )
             img = Image.alpha_composite(img.convert("RGBA"), overlay2).convert("RGB")
-            ImageDraw.Draw(img).text((sx + pad, sy + pad), text, font=font, fill=fg)
+            ImageDraw.Draw(img).text((sx + pad - left, sy + pad - top), text, font=font, fill=fg)
 
     region = "edge_corner" if chosen != "bottom-center" else "edge"
     mark = ExplicitMark(
@@ -345,7 +346,7 @@ def render_textbar(src: Image.Image, spec: RenderSpec) -> tuple[Image.Image, Exp
     short_side = min(w, h)
     font_path, font_note = find_font(spec.font_path)
     if font_note:
-        warnings.append(RenderNote(font_note, "warn", "用 --font 指定支持中文的字体路径"))
+        raise ValueError(font_note)
 
     target_ink = math.ceil(short_side * spec.min_height_ratio)
     size = max(8, int(target_ink * 1.34))
@@ -372,7 +373,8 @@ def render_textbar(src: Image.Image, spec: RenderSpec) -> tuple[Image.Image, Exp
     img_rgba = img.convert("RGBA")
     img_rgba.paste(overlay, (0, h - band_h), overlay)
     img = img_rgba.convert("RGB")
-    ImageDraw.Draw(img).text(((w - tw) // 2, h - band_h + (band_h - th) // 2), spec.text, font=font, fill=(255, 255, 255))
+    left, top, _, _ = ImageDraw.Draw(img).textbbox((0, 0), spec.text, font=font)
+    ImageDraw.Draw(img).text(((w - tw) // 2 - left, h - band_h + (band_h - th) // 2 - top), spec.text, font=font, fill=(255, 255, 255))
 
     ink = _ink_bbox(img, (0, h - band_h, w, h))
     ink_h = (ink[3] - ink[1]) if ink else th

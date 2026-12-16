@@ -49,3 +49,10 @@ def test_failure_preserves_source(tmp_path, monkeypatch):
     monkeypatch.setattr("aigclabel.pipeline.write_label", fail)
     assert main(["stamp", str(src), "--producer-code", "Demo", "--explicit", "badge", "--in-place"]) == 1
     assert src.read_bytes() == before
+
+
+def test_missing_font_never_publishes_tofu(tmp_path):
+    src = make_png(tmp_path / "pic.png")
+    out = tmp_path / "out"
+    assert main(["stamp", str(src), "--producer-code", "Demo", "--explicit", "badge", "--out", str(out), "--font", str(tmp_path / "absent.ttf")]) == 1
+    assert not (out / src.name).exists()

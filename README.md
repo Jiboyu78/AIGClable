@@ -55,6 +55,8 @@ aigclabel verify delivery/manifest.json --format json
 pip install -e .            # 本仓库内安装（依赖仅 Pillow + PyYAML）
 ```
 
+Linux 图片显式渲染需中文字体。Ubuntu 可运行 `sudo apt install fonts-noto-cjk`，也可用 --font 指定中文字体文件。缺少字体时不会绘制乱码角标。
+
 ### 1. 给图片打标（含显式标识），适配小红书 3:4
 
 ```bash
